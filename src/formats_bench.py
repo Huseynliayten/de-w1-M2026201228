@@ -153,3 +153,25 @@ if __name__ == "__main__":
         runs_list, avg_s = bench_runs(fn, runs=3)
         formatted = ", ".join(f"{x:.3f}s" for x in runs_list)
         print(f"  {label:26s}: [{formatted}] | Orta: {avg_s:.3f} s")
+        
+        print("\n4) Yalnız 'amount' sütununun oxunma vaxtları (3 ölçüm və orta vaxt):")
+    import pyarrow.parquet as pq
+
+    for label, path in [("Parquet snappy (PyArrow)", PARQUET_SNAPPY), ("Parquet zstd (PyArrow)", PARQUET_ZSTD)]:
+        t_list = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            tbl = pq.read_table(path, columns=["amount"])
+            _ = tbl.num_rows
+            t_list.append(time.perf_counter() - t0)
+        print(f"  {label:26s}: {[round(x, 3) for x in t_list]} | Orta: {statistics.mean(t_list):.3f} s")
+
+    for label, path in [("Parquet snappy (DuckDB)", PARQUET_SNAPPY), ("Parquet zstd (DuckDB)", PARQUET_ZSTD)]:
+        t_list = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            con = duckdb.connect()
+            _ = con.execute(f"SELECT amount FROM read_parquet('{path}')").fetchall()
+            con.close()
+            t_list.append(time.perf_counter() - t0)
+        print(f"  {label:26s}: {[round(x, 3) for x in t_list]} | Orta: {statistics.mean(t_list):.3f} s")
