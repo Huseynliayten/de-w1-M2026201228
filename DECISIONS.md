@@ -1,13 +1,16 @@
-# Texniki Qərarlar (`DECISIONS.md`)
+# Qərar Jurnalı — M2026201228
 
-1. **`pip.exe` əvəzinə `python -m pip` istifadəsi:**
-   Windows Application Control siyasəti `pip.exe` faylının birbaşa işə düşməsini blokladığı üçün paket quraşdırma və `requirements.txt` yaratma əməliyyatları `python -m pip` vasitəsilə icra edildi.
+## Qərar 1: Analitik saxlama üçün Parquet (`zstd`) seçimi
+* **Seçilən:** `Parquet` (`zstd` sıxılması ilə, `5.44 MB`).
+* **Rədd edilən alternativlər:** `JSON Lines` (`109.00 MB`), `CSV` (`46.27 MB`) və `Parquet` (`snappy`, `8.76 MB`).
+* **Səbəb:** `1,124,532` sətri olan `46.27 MB` datada `zstd` ən kiçik disk həcmini (`5.44 MB`) və `2.214 s` yazma sürətini təmin edir, sütunlu oxumada (`amount` üçün `0.006 s` PyArrow ilə) səmərəli işləyir.
 
-2. **`pandas` əvəzinə `pyarrow`, `duckdb` və standart Python kitabxanalarının seçilməsi:**
-   `pandas` daxilindəki bəzi C-genişlənmə (`join.cp...pyd`) modulları Application Control tərəfindən bloklandığından format çevirmə, oxuma və aqreqasiya üçün `pyarrow` (26.0.1), `duckdb` (2.0.1) və `csv`/`json`/`tracemalloc` modullarından istifadə olundu.
+## Qərar 2: Axın emalı üçün Python generatoru və `replace(",", ".")` normalizasiyası
+* **Seçilən:** Sətir-sətir Python generatoru və vergüllü onluq ayrıcıların nöqtəyə çevrilməsi (`3,337` sətir).
+* **Rədd edilən alternativlər:** Bütün faylı siyahıya/yaddaşa yığmaq və ya çevrilməyən sətirləri səssizcə buraxmaq.
+* **Səbəb:** Generator `0.19 MB` pik yaddaşla sabit qalır, vergül normalizasiyası isə `3,337` sətrin məlumat itkisi olmadan hesablamaya daxil edilməsini təmin edir.
 
-3. **Sıxılma formatı seçimi (`zstd` vs `snappy` vs `jsonl`):**
-   `zstd` sıxılması həm ən kiçik fayl ölçüsünü (5.44 MB, CSV-yə nisbətən ~8.5x kiçik), həm də sürətli oxuma/yazma göstəricilərini təmin etdiyindən analitik saxlama üçün əsas Parquet formatı kimi seçildi.
-
-4. **Axın emalı üçün generator yanaşması:**
-   1.12 milyondan çox sətri yaddaşa tam yükləmədən emal etmək və vergüllü onluq ayrıcılara (`3,337` sətir) nəzarət etmək üçün `csv.DictReader` əsaslı generator funksiyası tətbiq olundu.
+## Qərar 3: `pandas` əvəzinə `DuckDB` və `PyArrow` istifadəsi
+* **Seçilən:** `DuckDB` (`0.049 s` aqreqasiya) və `PyArrow`.
+* **Rədd edilən alternativlər:** Lokal mühitdə bloklanan `pandas` C-modulları (`pandas chunksize`).
+* **Səbəb:** Windows Application Control məhdudiyyəti altında `pandas` modulu yüklənmədiyi üçün `1,124,532` sətrin sürətli və sabit analizi `DuckDB` və `PyArrow` ilə həyata keçirildi.
