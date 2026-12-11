@@ -1,47 +1,24 @@
-# Həftəlik Data Emalı və Format Müqayisəsi Hesabatı (ID: M2026201228)
+# Həftə 1 Hesabatı — Mühit, Formatlar və Böyük Fayllar (ID: M2026201228)
 
-## 1. Dataset Məlumatları
-- **Mənbə CSV faylı:** `sales_2026201228.csv`
-- **Ümumi sətir sayı (data):** 1,124,532
-- **CSV fayl ölçüsü:** 46.27 MB
+## 1. Data və Səmərəli Format
+* **Fayl və həcm:** `sales_2026201228.csv` faylında **1,124,532** sətir və **46.27 MB** həcm var.
+* **Ən səmərəli format:** **Parquet (`zstd`)** həm həcm, həm də sütunlu oxunma baxımından ən səmərəli formattır: ölçüsü **5.44 MB**-dır (JSON Lines **109.00 MB**, CSV **46.27 MB**, Parquet `snappy` **8.76 MB**). Eyni data JSON Lines-da açar adlarının (`id`, `category`, `store`, `amount`, `sold_at`) hər sətirdə təkrarlanması səbəbindən CSV-dən böyükdür, Parquet-də isə sütunlu saxlama və sıxılma sayəsində dəfələrlə kiçikdir.
 
-## 2. Generator ilə Emal və Təmizləmə (`src/process_generator.py`)
-- **Oxunan sətir sayı:** 1,124,532
-- **Vergüllü `amount` sayı (nöqtəyə çevrilən):** 3,337
-- **Ədədə çevrilməyən sətir sayı:** 0
-- **Maksimum yaddaş istifadəsi (`tracemalloc`):** 0.19 MB
+| Format / Üsul | Ölçü (MB) | Yazma (s) | Tam / Sütun Oxuma Ortası (s) |
+| :--- | :---: | :---: | :---: |
+| CSV (`sales_2026201228.csv`) | 46.27 | — | DuckDB oxuma: `0.099 s` |
+| JSON Lines (`.jsonl`) | 109.00 | 4.506 | Python oxuma: `1.805 s` |
+| Parquet (`snappy`) | 8.76 | 2.685 | `amount` (PyArrow): `0.004 s` / (DuckDB): `0.170 s` |
+| Parquet (`zstd`) | 5.44 | 2.214 | `amount` (PyArrow): `0.006 s` / (DuckDB): `0.164 s` |
 
-## 3. Format Müqayisəsi (`src/formats_bench.py`)
+## 2. `store` Sütununda Vergül və Sütunların Sürüşməməsi
+* `store` sütununda vergül olan dəyərlər (məsələn, `Bakı, Nərimanov`) CSV faylında **qoşa dırnaq (`"Bakı, Nərimanov"`) daxilində** saxlanılır.
+* CSV standartına (RFC 4180) əsasən dırnaq daxilindəki vergül ayırıcı sayılmır, buna görə `csv` modulu və DuckDB oxuyarkən sütunlar sürüşmür; DuckDB `DESCRIBE` yoxlamasında isə `amount` sütunu bəzi sətirlərdəki vergüllü onluq ayrıcıya görə `VARCHAR` kimi təxmin edilir.
 
-### Fayl Ölçüləri
-| Format / Sıxılma | Fayl adı | Ölçü (MB) |
-| :--- | :--- | ---: |
-| CSV | `sales_2026201228.csv` | 46.27 |
-| JSON Lines | `sales_2026201228.jsonl` | 109.00 |
-| Parquet (Snappy) | `sales_2026201228_snappy.parquet` | 8.76 |
-| Parquet (Zstd) | `sales_2026201228_zstd.parquet` | 5.44 |
+## 3. Ədədə Çevrilməyən Sətirlərin Emalı və Təsiri
+* Generator emalı zamanı vergüllü onluq ayrıcıya malik **3,337** sətir aşkarlandı; vergül nöqtəyə çevrilərək (`replace(",", ".")`) düzgün ədədə (`float`) çevrildi.
+* Bu emal həmin 3,337 sətrin itirilməsinin qarşısını aldı, aqreqasiya nəticələrinin tamlığını qorudu və generator emalını cəmi **0.19 MB** pik yaddaşla (`tracemalloc`) tamamladı.
 
-### Yazma Vaxtları (1-ci çevirmə)
-- **CSV -> JSONL:** 4.519 s
-- **CSV -> Parquet (snappy):** 3.428 s
-- **CSV -> Parquet (zstd):** 2.247 s
-
-### Oxuma Vaxtları (3 ölçüm və orta dəyər)
-- **JSONL (Python):** `[1.842s, 1.903s, 1.831s]` | **Orta:** 1.859 s
-- **Parquet snappy (PyArrow):** `[0.684s, 6.247s, 0.034s]` | **Orta:** 2.322 s *(2-ci ölçüm disk/OneDrive/antivirus keşləməsi səbəbilə ləngiyib)*
-- **Parquet zstd (PyArrow):** `[0.031s, 0.030s, 0.035s]` | **Orta:** 0.032 s
-- **CSV (DuckDB):** `[0.112s, 0.093s, 0.097s]` | **Orta:** 0.101 s
-- **Parquet snappy (DuckDB):** `[0.021s, 0.024s, 0.026s]` | **Orta:** 0.023 s
-- **Parquet zstd (DuckDB):** `[0.036s, 0.023s, 0.025s]` | **Orta:** 0.028 s
-
-## 4. Emal Üsullarının Müqayisəsi: Generator vs DuckDB (`src/compare_methods.py`)
-- **Generator (CSV axını, `pandas`-sız):**
-  - 3 ölçüm: `[5.623s, 5.516s, 5.465s]` | **Orta:** 5.535 s
-  - Python `tracemalloc` yaddaşı: **0.19 MB**
-- **DuckDB (`Parquet zstd` üzərindən SQL `GROUP BY`):**
-  - 3 ölçüm: `[0.058s, 0.044s, 0.045s]` | **Orta:** 0.049 s
-  - Python `tracemalloc` yaddaşı: **0.00 MB**
-
-## 5. Nəticə
-- Böyük həcmli cədvəl məlumatlarının saxlanması və analitik sorğular üçün **Parquet (`zstd`) + DuckDB** həm disk həcmi (5.44 MB), həm də icra sürəti (0.049 s) baxımından ən səmərəli yanaşmadır.
-- Sətir-sətir axın (streaming) tələb olunan və ya C-genişlənmələrin məhdudlaşdırıldığı mühitlərdə Python generatorları minimal yaddaş (0.19 MB) ilə etibarlı alternativdir.
+## 4. Üsul Müqayisəsi və Kəşf Edilən Alətlər
+* **Metod müqayisəsi:** Generator yanaşması (`process_generator.py`) bütün faylı **0.19 MB** yaddaşla emal etsə də, tam axın aqreqasiyasında **5.535 s** çəkir; `DuckDB` SQL aqreqasiyası isə eyni datanı **0.049 s** müddətdə yekunlaşdırır (yerli mühitdə Windows Application Control `pandas` C-modullarını blokladığı üçün `pandas chunksize` əvəzinə `pyarrow` və `duckdb` istifadə olunub).
+* **Sınanan alətlər (`ParquetFile.metadata` və `DESCRIBE`):** `ParquetFile.metadata` (`2` row group, `ZSTD` sıxılma) və DuckDB `DESCRIBE` yoxlamasından öyrəndim ki, sütunlu metadata və tip təxmini bütün faylı oxumadan strukturu və sıxılmanı dərhal görməyə imkan verir.
